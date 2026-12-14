@@ -589,30 +589,43 @@ function noise(dur,vol,freq,delay=0,bus=null,q=1.2){
   g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
   s.connect(f); f.connect(g); g.connect(bus||busSfx); s.start(t); s.stop(t+dur+.02);
 }
-/* ---- v16.22 DRY SOUND SET (matched to Brian's reference reel, analysed with ffmpeg: spectrum, envelope, duration)
-   Reel hits: ~0.2 ms attack, 50% decay in ~1 ms, -20 dB in 2-4 ms, silent by ~10-20 ms; energy ~0.6-1.5 kHz body + 3-10 kHz click, no reverb.
-   Smash/power: ~2.5x louder, 100-500 Hz body that rings ~30-70 ms, then the same click. Everything below is synthesized (no reel audio is embedded). ---- */
+/* ---- v16.23 REAL RECORDED RACKET HITS. Core = the recorded smash from Brian's own court video (the v14.2 sample, restored from git history before f1bc204).
+   Processing (ffmpeg + envelope): trimmed to the onset, high-pass 140 Hz (rumble), +3 dB presence at 3 kHz, -3 dB above 6.5 kHz,
+   fast exponential fade from 12 ms (tau 14 ms) so the room tail / second resonance swell is gone, 75 ms total. 24 kHz 16-bit mono WAV, embedded.
+   Played back per kind: normal hits lighter, shorter and pitched up; smash louder with more low-mid body; +/-3% random pitch so repeats are not robotic. No reel audio is embedded. ---- */
+const HIT_WAV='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';
 function noiseOf(c){ if(!c.__nb){ const b=c.createBuffer(1,Math.round(c.sampleRate*.5),c.sampleRate), d=b.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; c.__nb=b; } return c.__nb; }
-// kind -> [level, body Hz, body decay s, partial Hz, partial decay s, noise-band Hz, noise decay s, click level, click highpass Hz, click decay s, thump [Hz, level, decay s] | 0, lowpass Hz | 0]
+function hitSample(c){
+  if(c.__hit) return c.__hit;
+  const bin=atob(HIT_WAV), u8=(i)=>bin.charCodeAt(i), u32=(i)=>(u8(i)|u8(i+1)<<8|u8(i+2)<<16|u8(i+3)<<24)>>>0;
+  const sr=u32(24); let p=12, off=44, len=0;
+  while(p+8<=bin.length){ const id=bin.substr(p,4), sz=u32(p+4); if(id==='data'){ off=p+8; len=Math.min(sz,bin.length-off); break; } p+=8+sz+(sz&1); }
+  const n=len>>1, b=c.createBuffer(1,n,sr), d=b.getChannelData(0);
+  for(let i=0;i<n;i++){ let v=u8(off+2*i)|u8(off+2*i+1)<<8; if(v>32767) v-=65536; d[i]=v/32768; }
+  return c.__hit=b;
+}
+// kind -> [level, playback rate, envelope hold s, envelope fade tau s, low-shelf [Hz,dB] | 0, high-pass Hz | 0, low-pass Hz | 0, presence dB at 3 kHz]
 const HITS={
-  clear:  [.20, 1180,.0085, 2750,.0045, 1050,.0075, 2.6, 3600,.0034, 0, 0],
-  touch:  [.12,  980,.0065, 2300,.0035,  900,.0055, 1.3, 3000,.0026, 0, 7500],
-  good:   [.36,  590,.034, 1010,.016,  800,.030, 1.3, 2600,.0042, [135,.70,.030], 0],
-  perfect:[.44,  520,.052,  930,.022,  700,.042, 1.5, 2400,.0050, [105,1.0,.050], 0],
-  poor:   [.19,  760,.016, 3150,.022,  900,.020, .6, 3500,.0035, 0, 4200]
+  clear:  [.50, 1.08, .007, .007,  0,        220, 0,    1.5],
+  touch:  [.26, 1.13, .005, .005,  0,        300, 6000, 0],
+  good:   [.78,.97,  .012, .014,  [500,9],   0,  0,    0],
+  perfect:[.95,.95,  .016, .017,  [500,11],  0,  0,    0],
+  poor:   [.42, .90,  .008, .009,  0,        0,  3200, 0]
 };
 function racketHit(c,dest,t,kind,gain=1,heavy=0){
-  const H=HITS[kind]||HITS.clear, [lv,f0,d0,f1,d1,fn,dn,cl,ch,cd,th,lp]=H, k=gain*(1+.12*heavy), out=c.createGain(); out.gain.value=k;
-  let sink=out; if(lp){ const l=c.createBiquadFilter(); l.type='lowpass'; l.frequency.value=lp; l.Q.value=.7; l.connect(out); sink=l; } out.connect(dest);
-  const J=1+(Math.random()*2-1)*.03, hv=1-.08*heavy;
-  const env=(g,pk,dec,a=.0004)=>{ g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(pk,t+a); g.gain.exponentialRampToValueAtTime(.0004,t+a+dec); };
-  const osc=(f,pk,dec,type='sine')=>{ const o=c.createOscillator(), g=c.createGain(); o.type=type; o.frequency.setValueAtTime(f*1.03,t); o.frequency.exponentialRampToValueAtTime(f*.97,t+dec); o.connect(g); g.connect(sink); env(g,pk,dec); o.start(t); o.stop(t+dec+.02); };
-  const nz=(type,f,q,pk,dec,a=.0003)=>{ const n=c.createBufferSource(), fl=c.createBiquadFilter(), g=c.createGain(); n.buffer=noiseOf(c); fl.type=type; fl.frequency.value=f; fl.Q.value=q; n.connect(fl); fl.connect(g); g.connect(sink); env(g,pk,dec,a); n.start(t,Math.random()*.3); n.stop(t+a+dec+.02); };
-  osc(f0*J*hv,lv*.62,d0); osc(f1*J,lv*.20,d1);                // dry wooden/plastic 'tock' body and its upper partial
-  nz('bandpass',fn*J,1.6,lv*.55,dn);                            // short noisy body
-  nz('highpass',ch,.7,cl*lv*.9,cd);                             // crisp click on top
-  if(th){ const o=c.createOscillator(), g=c.createGain(); o.type='sine'; o.frequency.setValueAtTime(th[0]*1.35*hv,t); o.frequency.exponentialRampToValueAtTime(th[0]*hv,t+.012); o.connect(g); g.connect(sink); env(g,th[1]*.9,th[2]*(1+.3*heavy),.0006); o.start(t); o.stop(t+th[2]*1.6+.02); }
-  return t+.12;
+  const H=HITS[kind]||HITS.clear, [lv,rate,hold,tau,ls,hp,lp,pres]=H, out=c.createGain(); out.gain.value=lv*gain*(1+.12*heavy);
+  const s=c.createBufferSource(); s.buffer=hitSample(c); s.playbackRate.value=rate*(1-.04*heavy)*(1+(Math.random()*2-1)*.03);
+  let node=s;
+  const chain=(f)=>{ node.connect(f); node=f; };
+  if(hp){ const f=c.createBiquadFilter(); f.type='highpass'; f.frequency.value=hp; f.Q.value=.7; chain(f); }
+  if(lp){ const f=c.createBiquadFilter(); f.type='lowpass'; f.frequency.value=lp; f.Q.value=.7; chain(f); }
+  if(ls){ const f=c.createBiquadFilter(); f.type='lowshelf'; f.frequency.value=ls[0]; f.gain.value=ls[1]+2*heavy; chain(f); }
+  if(pres){ const f=c.createBiquadFilter(); f.type='peaking'; f.frequency.value=3000; f.Q.value=.9; f.gain.value=pres; chain(f); }
+  const e=c.createGain(), hd=hold/(rate||1), tl=tau/(rate||1);   // envelope in output time
+  e.gain.setValueAtTime(1,t); e.gain.setValueAtTime(1,t+hd); e.gain.setTargetAtTime(0,t+hd,tl);
+  node.connect(e); e.connect(out); out.connect(dest);
+  s.start(t); s.stop(t+.25);
+  return t+.2;
 }
 function racket(kind,gain=1,heavy=0){ if(!actx||muted||game.mode==='demo') return; racketHit(actx,busSfx,actx.currentTime+.002,kind,gain,heavy); }   // dry: no room, no duck
 /* footstep squeak: a short rubbery 'eek' of a shoe on a wood floor (high, quick, quiet) + a small tap */
